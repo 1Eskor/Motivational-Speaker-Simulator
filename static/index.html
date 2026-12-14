@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Standing Ovation — Modular AI Public Speaking Engine</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">SO</div>
+        <div>
+          <h1>Standing Ovation <span class="subtitle-inline">Modular AI Public Speaking Engine</span></h1>
+          <p class="brand-meta" id="systemStatusMeta">Connecting to backend…</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary Views">
+        <button class="nav-tab active" data-tab="simulator" id="tabSimulator">Stage Simulator</button>
+        <button class="nav-tab" data-tab="benchmark" id="tabBenchmark">Benchmark &amp; Analytics</button>
+        <a class="btn btn-ghost btn-sm" href="/api/evaluations/export.csv" download>Export CSV</a>
+      </nav>
+    </header>
+
+    <div id="apiKeyBanner" class="banner banner-warning hidden">
+      <strong>OPENAI_API_KEY not configured.</strong>
+      <span>Copy <code>.env.example</code> to <code>.env</code>, add your real OpenAI API key, and reload to run live GPT-6.3 Astra native audio evaluations.</span>
+    </div>
+
+    <!-- ==================== STAGE SIMULATOR VIEW ==================== -->
+    <main id="viewSimulator" class="view active">
+      <!-- BENCHMARK LOCK BAR -->
+      <section class="lock-bar" id="benchmarkLockBar">
+        <div class="lock-bar-left">
+          <span class="label-caps">Benchmark Lock (Cross-Participant Freeze)</span>
+          <div class="lock-bar-controls">
+            <select id="benchmarkLockSelect">
+              <option value="">Unlocked — Free Play / Custom Configuration</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="createLockBtn" title="Freeze current scenario, objectives, weights, model, reasoning effort, and judging prompt">
+              🔒 Lock Current Setup
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="unlockBtn">Unlock</button>
+          </div>
+        </div>
+        <div class="lock-bar-status hidden" id="lockActiveBadge">
+          <span class="badge badge-good">🔒 BENCHMARK LOCKED</span>
+          <span class="hint" id="lockMetaSummary"></span>
+        </div>
+      </section>
+
+      <div class="sim-grid">
+        <!-- LEFT COLUMN: 4-COMPONENT MOTIVATIONAL SCENARIO & TWISTS -->
+        <section class="panel" id="scenarioPanel">
+          <div class="panel-header">
+            <h2>1. Motivational Scenario &amp; Twists</h2>
+            <span class="badge" id="rubricVersionBadge">v2.1.0-motivational-twists</span>
+          </div>
+
+          <!-- Local Scenario Generator Controls (Zero AI Calls) -->
+          <div class="generator-bar">
+            <button type="button" class="btn btn-primary btn-sm" id="generateScenarioBtn">🎲 Generate Scenario</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="loadLegacyBtn" title="Load the preserved v1.0.0 Motivational Speaking benchmark lock">
+              v1.0.0 Legacy Rubric
+            </button>
+          </div>
+          <p class="hint" id="scenarioSummaryText" style="margin-bottom:12px;"></p>
+
+          <div class="form-group">
+            <label for="audiencePresetSelect">1. Audience (Profession, Demographic &amp; Crowd)</label>
+            <select id="audiencePresetSelect"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="situationPresetSelect">2. Situation (Compatible Gathering Reason)</label>
+            <select id="situationPresetSelect"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="missionPresetSelect">3. Speech Mission (Compatible Motivational Goal)</label>
+            <select id="missionPresetSelect"></select>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Speech Mode</label>
+              <div class="segmented" id="modeToggle">
+                <button type="button" class="seg-btn active" data-mode="prepared">Prepared</button>
+                <button type="button" class="seg-btn" data-mode="improvised">Improvised</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Difficulty</label>
+              <div class="segmented" id="difficultyToggle">
+                <button type="button" class="seg-btn" data-difficulty="easy">Easy</button>
+                <button type="button" class="seg-btn active" data-difficulty="medium">Medium</button>
+                <button type="button" class="seg-btn" data-difficulty="hard">Hard</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Independent Creative Twists (0-4) -->
+          <div class="twists-block">
+            <div class="objectives-header">
+              <label>4. Creative Twists (0–4 Independent Constraints)</label>
+              <div class="segmented twist-count-seg" id="twistCountToggle">
+                <button type="button" class="seg-btn" data-twists="0">0</button>
+                <button type="button" class="seg-btn" data-twists="1">1</button>
+                <button type="button" class="seg-btn active" data-twists="2">2</button>
+                <button type="button" class="seg-btn" data-twists="3">3</button>
+                <button type="button" class="seg-btn" data-twists="4">4</button>
+              </div>
+            </div>
+            <p class="hint" style="margin-bottom:8px;">Twists add humor &amp; creative challenge without overriding the motivational mission. Reroll any twist individually.</p>
+            <ul class="twists-list" id="twistsList"></ul>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="scenarioTitleInput">Scenario Title</label>
+              <input type="text" id="scenarioTitleInput" placeholder="e.g. Turn Pre-Event Nerves into Calm Readiness" />
+            </div>
+
+            <div class="form-group">
+              <label for="crowdSizeInput">Crowd Size</label>
+              <input type="number" id="crowdSizeInput" min="1" max="500000" value="100" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="audienceDescInput">Full Audience &amp; Situation Brief</label>
+            <textarea id="audienceDescInput" rows="2" placeholder="Synchronized audience + situation description…"></textarea>
+          </div>
+
+          <!-- Active Motivational Rubric Weights (100%) -->
+          <div class="weights-preview-box">
+            <div class="objectives-header">
+              <label>Motivational Rubric Weights (100%)</label>
+              <span class="hint" id="recommendedDurationHint">Target: 90s</span>
+            </div>
+            <div class="weight-pills" id="activeWeightsPills"></div>
+          </div>
+
+          <details class="collapsible" id="advancedRubricDetails">
+            <summary>Delivery Expectations &amp; Rubric Criteria</summary>
+            <div class="collapsible-body">
+              <div class="form-group">
+                <label for="deliveryExpInput">Context-Appropriate Vocal Delivery Expectations</label>
+                <textarea id="deliveryExpInput" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="evalCriteriaInput">Evaluation Criteria</label>
+                <textarea id="evalCriteriaInput" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="emotionalTargetInput">Emotional Target</label>
+                <input type="text" id="emotionalTargetInput" />
+              </div>
+            </div>
+          </details>
+
+          <div class="objectives-block">
+            <div class="objectives-header">
+              <label>Mission Objectives</label>
+            </div>
+            <ul class="objectives-list" id="objectivesList"></ul>
+            <div class="add-objective-row">
+              <input type="text" id="newObjectiveInput" placeholder="Add a custom objective…" />
+              <button type="button" class="btn btn-secondary btn-xs" id="addObjectiveBtn">Add</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: PARTICIPANT, PREP, RECORDING & SUBMIT -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>2. Stage Studio</h2>
+            <div class="reasoning-control">
+              <label for="reasoningEffortSelect">Reasoning</label>
+              <select id="reasoningEffortSelect" title="GPT-6.3 Astra reasoning effort">
+                <option value="low" selected>low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+                <option value="max">max</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Participant & Delivery Style Metadata (Always editable, even under Benchmark Lock) -->
+          <div class="participant-card">
+            <span class="label-caps">Participant &amp; Delivery-Style Tracking</span>
+            <div class="form-row-2" style="margin-top:8px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="participantIdInput">Participant ID</label>
+                <input type="text" id="participantIdInput" placeholder="e.g. P01, alex_m" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="deliveryStyleInput">Delivery-Style Label</label>
+                <input type="text" id="deliveryStyleInput" list="deliveryStylePresets" placeholder="e.g. quiet / understated" />
+                <datalist id="deliveryStylePresets"></datalist>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preparation Countdown -->
+          <div class="prep-card">
+            <div class="prep-left">
+              <span class="label-caps">Preparation Countdown</span>
+              <div class="timer-display" id="prepTimerDisplay">00:45</div>
+            </div>
+            <div class="prep-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="prepStartBtn">Start Prep</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="prepSkipBtn">Skip</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="prepResetBtn">Reset</button>
+            </div>
+          </div>
+
+          <!-- Recorder Studio -->
+          <div class="recorder-card">
+            <div class="recorder-top">
+              <div>
+                <span class="label-caps">Speech Recording</span>
+                <div class="speech-timer-row">
+                  <span class="rec-dot" id="recDot"></span>
+                  <span class="timer-display" id="speechTimerDisplay">00:00.0</span>
+                </div>
+              </div>
+              <div class="mic-meter-wrap">
+                <span class="label-caps">Mic Level</span>
+                <div class="mic-meter-track">
+                  <div class="mic-meter-fill" id="micMeterFill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="recorder-buttons">
+              <button type="button" class="btn btn-danger" id="startRecBtn">● Start Recording</button>
+              <button type="button" class="btn btn-secondary" id="stopRecBtn" disabled>■ Stop Recording</button>
+              <label class="btn btn-ghost upload-label" for="audioUploadInput">
+                ↑ Upload Audio
+                <input type="file" id="audioUploadInput" accept=".webm,.wav,.mp3,.m4a,.ogg,.pcm,audio/*" hidden />
+              </label>
+            </div>
+
+            <div class="audio-preview hidden" id="audioPreviewBox">
+              <div class="audio-preview-meta">
+                <span id="audioMetaText">No recording loaded</span>
+                <button type="button" class="btn btn-ghost btn-xs danger-text" id="clearAudioBtn">Discard</button>
+              </div>
+              <audio id="audioPlayback" controls></audio>
+            </div>
+          </div>
+
+          <!-- Primary Evaluation Action -->
+          <div class="evaluate-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="analyzeBtn" disabled>
+              Analyze Speech with GPT-6.3 Astra
+            </button>
+            <button type="button" class="btn btn-secondary" id="reEvaluateBtn" disabled title="Submit the exact same saved recording and rubric again">
+              Re-evaluate Same Recording
+            </button>
+          </div>
+
+          <!-- Loading State -->
+          <div class="loading-box hidden" id="loadingBox">
+            <div class="spinner"></div>
+            <div>
+              <strong id="loadingTitle">Evaluating native audio with GPT-6.3 Astra…</strong>
+              <p class="hint" id="loadingSub">Sending raw audio directly via OpenAI Responses API (no pre-transcription). Elapsed: <span id="loadingElapsed">0s</span></p>
+            </div>
+          </div>
+
+          <!-- Error Display -->
+          <div class="error-box hidden" id="errorBox">
+            <div class="error-header">
+              <strong id="errorTitle">Evaluation Failed</strong>
+              <button type="button" class="btn btn-ghost btn-xs" id="dismissErrorBtn">Dismiss</button>
+            </div>
+            <p id="errorMessage"></p>
+            <p class="error-resolution" id="errorResolution"></p>
+            <details class="error-raw-wrap hidden" id="errorRawWrap">
+              <summary>Raw API / Validation Detail</summary>
+              <pre id="errorRawDetail"></pre>
+            </details>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== EVALUATION RESULTS ==================== -->
+      <section id="resultsSection" class="results-section hidden">
+        <div class="results-header">
+          <div>
+            <span class="label-caps" id="resCategorySubtitle">Evaluation Report</span>
+            <h2 id="resScenarioTitle">Speech Evaluation</h2>
+          </div>
+          <div class="results-header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="resReEvaluateBtn">↻ Re-evaluate Same Recording</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="resOpenBenchmarkBtn">Open in Benchmark →</button>
+            <button type="button" class="btn btn-ghost btn-sm danger-text" id="resDeleteRecordingBtn">Delete Audio File</button>
+          </div>
+        </div>
+
+        <!-- Top Summary Row: Overall Weighted Score + Audio Quality/Confidence -->
+        <div class="results-hero-grid">
+          <div class="score-hero-card">
+            <div class="score-ring-wrap">
+              <div class="score-big" id="resFinalScore">--</div>
+              <div class="score-denom">/ 100</div>
+            </div>
+            <div class="score-hero-info">
+              <span class="grade-pill" id="resGrade">--</span>
+              <p class="hint">Backend-calculated weighted score from active category/locked rubric weights (audience simulation excluded).</p>
+              <div class="weight-pills" id="resWeightBreakdown"></div>
+            </div>
+          </div>
+
+          <div class="confidence-card">
+            <div class="card-title-row">
+              <h3>Audio Quality &amp; Confidence</h3>
+              <span class="badge" id="resConfidenceBadge">--</span>
+            </div>
+            <div class="meta-kv-row">
+              <span>Audio Quality: <strong id="resAudioQuality">--</strong></span>
+              <span>Confidence Score: <strong id="resConfidenceScore">--</strong></span>
+            </div>
+            <p class="body-text" id="resConfidenceNotes">--</p>
+          </div>
+        </div>
+
+        <!-- Judging Rubric Dimensions -->
+        <div class="section-block">
+          <h3 class="section-title">Judging Rubric Breakdown</h3>
+          <div class="dimensions-grid" id="resDimensionsGrid"></div>
+        </div>
+
+        <!-- Objective Completion Detail -->
+        <div class="section-block">
+          <div class="card-title-row">
+            <h3 class="section-title">Objective Completion Evidence</h3>
+            <span class="score-chip" id="resObjectiveOverallScore">--</span>
+          </div>
+          <div class="objectives-eval-list" id="resObjectivesList"></div>
+        </div>
+
+        <!-- Creative Twists Evaluation Detail -->
+        <div class="section-block hidden" id="resTwistsSection">
+          <div class="card-title-row">
+            <h3 class="section-title">Creative Twists Integration</h3>
+            <span class="score-chip" id="resTwistSummaryChip">--</span>
+          </div>
+          <div class="objectives-eval-list" id="resTwistsList"></div>
+        </div>
+
+        <!-- Separate Audience Simulation Panel -->
+        <div class="section-block audience-sim-panel">
+          <div class="card-title-row">
+            <div>
+              <span class="label-caps accent-purple">Simulated Audience Sentiment</span>
+              <h3 class="section-title">Audience Simulation</h3>
+            </div>
+            <span class="badge badge-purple">Separate from Judging Score</span>
+          </div>
+          <div class="audience-meters-grid" id="resAudienceMeters"></div>
+          <div class="audience-reaction-box">
+            <span class="label-caps">Predicted Audience Reaction</span>
+            <p class="reaction-quote" id="resPredictedReaction">--</p>
+            <p class="hint" id="resAudienceFitNotes"></p>
+          </div>
+        </div>
+
+        <!-- Strengths & Improvements -->
+        <div class="two-col-grid">
+          <div class="panel-sub">
+            <h3 class="section-title good-text">Three Specific Strengths</h3>
+            <ol class="feedback-list" id="resStrengthsList"></ol>
+          </div>
+          <div class="panel-sub">
+            <h3 class="section-title warn-text">Three Specific Improvements</h3>
+            <ol class="feedback-list" id="resImprovementsList"></ol>
+          </div>
+        </div>
+
+        <!-- Timestamped Examples -->
+        <div class="section-block">
+          <h3 class="section-title">Timestamped Examples</h3>
+          <div class="timeline-list" id="resTimelineList"></div>
+        </div>
+
+        <!-- API Diagnostics Panel -->
+        <div class="section-block api-diag-panel" id="apiDiagnosticsPanel">
+          <div class="card-title-row">
+            <div>
+              <span class="label-caps">Live Request &amp; Response Telemetry</span>
+              <h3 class="section-title">API Diagnostics</h3>
+            </div>
+            <span class="badge" id="diagAudioModeBadge">--</span>
+          </div>
+          <div class="diag-grid" id="resApiDiagnosticsGrid"></div>
+        </div>
+
+        <!-- Run Telemetry -->
+        <div class="telemetry-bar" id="resTelemetryBar"></div>
+      </section>
+    </main>
+
+    <!-- ==================== BENCHMARK & ANALYTICS VIEW ==================== -->
+    <main id="viewBenchmark" class="view hidden">
+      <div class="benchmark-layout">
+        <!-- Left: Filters & Recordings List -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Saved Recordings</h2>
+            <button type="button" class="btn btn-ghost btn-xs" id="refreshRecordingsBtn">↻ Refresh</button>
+          </div>
+          <div class="bm-filters">
+            <select id="bmFilterCategory">
+              <option value="">All Categories</option>
+            </select>
+            <select id="bmFilterLock">
+              <option value="">All Benchmark Locks</option>
+            </select>
+          </div>
+          <p class="hint">Deleting an audio file removes it from disk while preserving all evaluation history &amp; analytics.</p>
+          <div id="recordingsList" class="recordings-list"></div>
+        </section>
+
+        <!-- Right: Selected Recording Benchmark Inspector -->
+        <section class="panel" id="benchmarkInspector">
+          <div id="benchmarkEmptyState" class="empty-state">
+            <h3>Select a recording to benchmark</h3>
+            <p class="hint">Record or upload a speech in the Stage Simulator first, or click any saved recording on the left.</p>
+          </div>
+
+          <div id="benchmarkDetail" class="hidden">
+            <div class="panel-header">
+              <div>
+                <h2 id="bmScenarioTitle">Recording</h2>
+                <p class="hint" id="bmMetaSubtitle"></p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm danger-text" id="bmDeleteBtn">Delete Audio File</button>
+            </div>
+
+            <!-- Hash, Rubric & Lock Badges -->
+            <div class="bm-identity-pills" id="bmIdentityPills"></div>
+
+            <!-- Audio Player OR Deleted Notice -->
+            <div class="bm-audio-row" id="bmAudioRow">
+              <audio id="bmAudioPlayer" controls></audio>
+            </div>
+            <div class="banner banner-warning hidden" id="bmAudioDeletedNotice">
+              <strong>Local audio file deleted.</strong>
+              <span>All evaluation history, variance statistics, human ratings, and CSV export records for this recording are preserved.</span>
+            </div>
+
+            <!-- Participant & Delivery Style Metadata Editor -->
+            <div class="human-rating-card">
+              <h3>Participant &amp; Delivery-Style Metadata</h3>
+              <div class="human-rating-row">
+                <div class="form-group">
+                  <label for="bmParticipantInput">Participant ID</label>
+                  <input type="text" id="bmParticipantInput" placeholder="e.g. P01" />
+                </div>
+                <div class="form-group flex-grow">
+                  <label for="bmDeliveryStyleInput">Delivery-Style Label</label>
+                  <input type="text" id="bmDeliveryStyleInput" list="deliveryStylePresets" placeholder="e.g. quiet / understated" />
+                </div>
+                <button type="button" class="btn btn-secondary" id="saveMetadataBtn">Save Labels</button>
+              </div>
+              <span class="hint" id="metadataSaveStatus"></span>
+            </div>
+
+            <!-- Multi-Run Benchmark Controls -->
+            <div class="bm-controls-card" id="bmRunControlsCard">
+              <div>
+                <strong>Run Consistency Benchmark</strong>
+                <p class="hint">Re-submits this exact local audio recording and rubric multiple times to measure GPT-6.3 Astra score variance.</p>
+              </div>
+              <div class="bm-controls-inputs">
+                <label>
+                  Runs
+                  <select id="bmRunsSelect">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3" selected>3</option>
+                    <option value="5">5</option>
+                  </select>
+                </label>
+                <label>
+                  Reasoning
+                  <select id="bmEffortSelect">
+                    <option value="low" selected>low</option>
+                    <option value="medium">medium</option>
+                    <option value="high">high</option>
+                    <option value="xhigh">xhigh</option>
+                    <option value="max">max</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-primary" id="bmRunBtn">Run Benchmark</button>
+              </div>
+            </div>
+
+            <div class="loading-box hidden" id="bmLoadingBox">
+              <div class="spinner"></div>
+              <div>
+                <strong id="bmLoadingText">Running repeated native-audio evaluations…</strong>
+                <p class="hint">Each run calls GPT-6.3 Astra independently and saves its result locally.</p>
+              </div>
+            </div>
+
+            <div class="error-box hidden" id="bmErrorBox">
+              <strong id="bmErrorTitle">Benchmark Error</strong>
+              <p id="bmErrorMessage"></p>
+              <p class="error-resolution" id="bmErrorResolution"></p>
+            </div>
+
+            <!-- Summary Variance Cards -->
+            <div class="stats-grid" id="bmSummaryStats"></div>
+
+            <!-- Manual Human Rating -->
+            <div class="human-rating-card">
+              <h3>Manual Human Rating</h3>
+              <div class="human-rating-row">
+                <div class="form-group">
+                  <label for="humanScoreInput">Human Score (0–100)</label>
+                  <input type="number" id="humanScoreInput" min="0" max="100" step="0.5" placeholder="e.g. 78" />
+                </div>
+                <div class="form-group flex-grow">
+                  <label for="humanNotesInput">Human Judging Notes</label>
+                  <input type="text" id="humanNotesInput" placeholder="Why did you give this score? Compare against AI…" />
+                </div>
+                <button type="button" class="btn btn-secondary" id="saveHumanRatingBtn">Save Rating</button>
+              </div>
+              <span class="hint" id="humanSaveStatus"></span>
+            </div>
+
+            <!-- Variance Table -->
+            <div class="section-block">
+              <h3 class="section-title">Score Variance by Dimension &amp; Audience Metric</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Mean</th>
+                      <th>Min</th>
+                      <th>Max</th>
+                      <th>Range</th>
+                      <th>Std Dev</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bmVarianceTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Run History Table -->
+            <div class="section-block">
+              <h3 class="section-title">Individual Evaluation Runs</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Rubric</th>
+                      <th>Model</th>
+                      <th>Effort</th>
+                      <th>Final Score</th>
+                      <th>Latency</th>
+                      <th>Tokens</th>
+                      <th>Est. Cost</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="bmRunsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

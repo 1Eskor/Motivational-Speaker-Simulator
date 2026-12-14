@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local recordings & analytics database
+data/
+*.db
+*.sqlite3
+
+# OS
+.DS_Store
